@@ -19,13 +19,16 @@ function useDiscardChangesConfirmation({getHasUnsavedChanges, onCancel, onVisibi
     const {showConfirmModal} = useConfirmModal();
     const blockedNavigationAction = useRef<NavigationAction>(undefined);
     const shouldNavigateBack = useRef(false);
+    const isConfirmedNavigation = useRef(false);
 
     const navigateBack = useCallback(() => {
+        isConfirmedNavigation.current = true;
         if (blockedNavigationAction.current) {
             navigationRef.current?.dispatch(blockedNavigationAction.current);
             return;
         }
         if (!shouldNavigateBack.current) {
+            isConfirmedNavigation.current = false;
             return;
         }
         navigationRef.current?.goBack();
@@ -52,10 +55,12 @@ function useDiscardChangesConfirmation({getHasUnsavedChanges, onCancel, onVisibi
                         Log.warn('[useDiscardChangesConfirmation] Failed to run onConfirm callback', {error});
                         blockedNavigationAction.current = undefined;
                         shouldNavigateBack.current = false;
+                        isConfirmedNavigation.current = false;
                     });
             } else {
                 blockedNavigationAction.current = undefined;
                 shouldNavigateBack.current = false;
+                isConfirmedNavigation.current = false;
                 onCancel?.();
             }
         });
@@ -77,7 +82,7 @@ function useDiscardChangesConfirmation({getHasUnsavedChanges, onCancel, onVisibi
      */
     useEffect(() => {
         const unsubscribe = navigation.addListener('transitionStart', ({data: {closing}}) => {
-            if (!getHasUnsavedChanges()) {
+            if (isConfirmedNavigation.current || !getHasUnsavedChanges()) {
                 return;
             }
             shouldNavigateBack.current = true;
